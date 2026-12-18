@@ -1,0 +1,66 @@
+name: Compilar APK - La Musica del Senor
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'La_Musica_del_Senor_Proyecto_Para_Compilar_APK.zip'
+
+permissions:
+  contents: read
+
+jobs:
+  generar-apk:
+    name: APK de pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Obtener archivos
+        uses: actions/checkout@v4
+
+      - name: Extraer proyecto
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVO='La_Musica_del_Senor_Proyecto_Para_Compilar_APK.zip'
+          if [ ! -s "$ARCHIVO" ]; then
+            echo "::error::Falta el archivo $ARCHIVO en la raiz del repositorio."
+            exit 1
+          fi
+          mkdir -p proyecto
+          unzip -q "$ARCHIVO" -d proyecto
+          test -f proyecto/android/app/build.gradle.kts
+          test -f proyecto/web/dist/index.html
+          test -f proyecto/web/dist/manifest.webmanifest
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar Android 35
+        run: sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Compilar APK de pruebas
+        run: gradle -p proyecto/android :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verificar APK
+        run: test -s proyecto/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Guardar APK para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: La_Musica_del_Senor_APK
+          path: proyecto/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
